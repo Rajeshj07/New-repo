@@ -1,278 +1,46 @@
-#include <stdio.h>
-#include <stdlib.h>
+#include <bits/stdc++.h>
+using namespace std;
 
-#define MAXN 200005
-#define LOG 20
+class Solution {
+public:
+    bool isBipartite(vector<vector<int>>& adj) {
 
-int n, q;
-int parent[MAXN], val[MAXN];
-int head[MAXN], to[MAXN], nxt[MAXN], edgeCount = 0;
+        int V = adj.size();
 
-int depth[MAXN], sz[MAXN], heavy[MAXN];
-int top[MAXN], pos[MAXN], timer = 0;
+        vector<int> color(V, -1);
 
-int up[LOG][MAXN];
-int mx[LOG][MAXN];
+        // Check every connected component
+        for (int i = 0; i < V; i++) {
 
-int bit[MAXN];
+            if (color[i] == -1) {
 
-// Query structures
-typedef struct {
-    int value, id;
-} Node;
+                queue<int> q;
+                q.push(i);
+                color[i] = 0;
 
-typedef struct {
-    int x, s, id;
-} Query;
+                while (!q.empty()) {
 
-Node nodes[MAXN];
-Query queries[MAXN];
-int answer[MAXN];
-int childBelow[MAXN];
+                    int node = q.front();
+                    q.pop();
 
-// Add child to adjacency list
-void addEdge(int u, int v) {
-    to[++edgeCount] = v;
-    nxt[edgeCount] = head[u];
-    head[u] = edgeCount;
-}
+                    // Visit adjacent vertices
+                    for (int neighbor : adj[node]) {
 
-// Fenwick tree operations
-void updateBIT(int i, int v) {
-    while (i <= n) {
-        bit[i] += v;
-        i += i & -i;
-    }
-}
+                        if (color[neighbor] == -1) {
 
-int queryBIT(int i) {
-    int sum = 0;
+                            color[neighbor] = 1 - color[node];
+                            q.push(neighbor);
 
-    while (i > 0) {
-        sum += bit[i];
-        i -= i & -i;
-    }
+                        }
+                        else if (color[neighbor] == color[node]) {
 
-    return sum;
-}
-
-// Range update using difference BIT
-void rangeUpdate(int l, int r) {
-    updateBIT(l, 1);
-
-    if (r + 1 <= n)
-        updateBIT(r + 1, -1);
-}
-
-// Lift a node by given number of levels
-int lift(int u, int steps) {
-    for (int k = 0; k < LOG; k++) {
-        if (steps & (1 << k))
-            u = up[k][u];
-    }
-
-    return u;
-}
-
-// Compare nodes by reading value
-int compareNodes(const void *a, const void *b) {
-    Node *x = (Node *)a;
-    Node *y = (Node *)b;
-
-    if (x->value < y->value) return -1;
-    if (x->value > y->value) return 1;
-
-    return 0;
-}
-
-// Compare queries by ceiling
-int compareQueries(const void *a, const void *b) {
-    Query *x = (Query *)a;
-    Query *y = (Query *)b;
-
-    if (x->x < y->x) return -1;
-    if (x->x > y->x) return 1;
-
-    return 0;
-}
-
-// Update all nodes on path from u to ancestor v
-void updatePath(int u, int v) {
-    while (top[u] != top[v]) {
-        rangeUpdate(pos[top[u]], pos[u]);
-        u = parent[top[u]];
-    }
-
-    rangeUpdate(pos[v], pos[u]);
-}
-
-int main() {
-
-    scanf("%d %d", &n, &q);
-
-    int root = 0;
-
-    // Read tree
-    for (int i = 1; i <= n; i++) {
-        scanf("%d %d", &parent[i], &val[i]);
-
-        if (parent[i] == 0)
-            root = i;
-        else
-            addEdge(parent[i], i);
-    }
-
-    // Build traversal order and depths
-    static int order[MAXN];
-
-    int count = 0;
-    order[count++] = root;
-    depth[root] = 0;
-
-    for (int i = 0; i < count; i++) {
-        int u = order[i];
-
-        for (int e = head[u]; e; e = nxt[e]) {
-            int v = to[e];
-
-            depth[v] = depth[u] + 1;
-            order[count++] = v;
-        }
-    }
-
-    // Build binary lifting tables
-    for (int i = 1; i <= n; i++) {
-        up[0][i] = parent[i];
-        mx[0][i] = val[i];
-    }
-
-    for (int k = 1; k < LOG; k++) {
-        for (int i = 1; i <= n; i++) {
-            int mid = up[k - 1][i];
-
-            up[k][i] = up[k - 1][mid];
-
-            mx[k][i] = mx[k - 1][i];
-
-            if (mx[k - 1][mid] > mx[k][i])
-                mx[k][i] = mx[k - 1][mid];
-        }
-    }
-
-    // Calculate subtree sizes and heavy children
-    for (int i = n - 1; i >= 0; i--) {
-        int u = order[i];
-
-        sz[u] = 1;
-        heavy[u] = 0;
-
-        for (int e = head[u]; e; e = nxt[e]) {
-            int v = to[e];
-
-            sz[u] += sz[v];
-
-            if (heavy[u] == 0 ||
-                sz[v] > sz[heavy[u]]) {
-                heavy[u] = v;
-            }
-        }
-    }
-
-    // Heavy Light Decomposition
-    static int stackNode[MAXN];
-    static int stackHead[MAXN];
-
-    int sp = 0;
-
-    stackNode[sp] = root;
-    stackHead[sp++] = root;
-
-    while (sp > 0) {
-        int start = stackNode[--sp];
-        int chainHead = stackHead[sp];
-
-        for (int u = start; u != 0; u = heavy[u]) {
-
-            top[u] = chainHead;
-            pos[u] = ++timer;
-
-            for (int e = head[u]; e; e = nxt[e]) {
-                int v = to[e];
-
-                if (v != heavy[u]) {
-                    stackNode[sp] = v;
-                    stackHead[sp++] = v;
+                            return false;
+                        }
+                    }
                 }
             }
         }
+
+        return true;
     }
-
-    // Find nearest ancestor with reading >= current reading
-    for (int v = 1; v <= n; v++) {
-
-        int cur = parent[v];
-
-        for (int k = LOG - 1; k >= 0; k--) {
-
-            if (cur != 0 && mx[k][cur] < val[v]) {
-                cur = up[k][cur];
-            }
-        }
-
-        // Find the child immediately below the blocker
-        if (cur == 0) {
-            childBelow[v] = root;
-        } else {
-            int steps = depth[v] - depth[cur] - 1;
-            childBelow[v] = lift(v, steps);
-        }
-
-        nodes[v - 1].value = val[v];
-        nodes[v - 1].id = v;
-    }
-
-    // Read queries
-    for (int i = 0; i < q; i++) {
-        scanf("%d %d", &queries[i].s, &queries[i].x);
-        queries[i].id = i;
-    }
-
-    // Sort nodes and queries
-    qsort(nodes, n, sizeof(Node), compareNodes);
-    qsort(queries, q, sizeof(Query), compareQueries);
-
-    // Process queries offline
-    int j = 0;
-
-    for (int i = 0; i < q; i++) {
-
-        int x = queries[i].x;
-
-        // Activate all nodes with reading <= x
-        while (j < n && nodes[j].value <= x) {
-
-            int v = nodes[j].id;
-
-            updatePath(v, childBelow[v]);
-
-            j++;
-        }
-
-        // Get answer for station s
-        int s = queries[i].s;
-
-        answer[queries[i].id] = queryBIT(pos[s]);
-    }
-
-    // Print answers in original order
-    for (int i = 0; i < q; i++) {
-        if (i > 0)
-            printf(" ");
-
-        printf("%d", answer[i]);
-    }
-
-    printf("\n");
-
-    return 0;
-}
+};
