@@ -1,46 +1,56 @@
+
 #include <bits/stdc++.h>
 using namespace std;
 
 class Solution {
-public:
-    bool isBipartite(vector<vector<int>>& adj) {
+private:
 
-        int V = adj.size();
+    bool isSafe(int node, int col,
+                vector<vector<int>>& adj,
+                vector<int>& color) {
 
-        vector<int> color(V, -1);
+        for (int neighbor : adj[node]) {
 
-        // Check every connected component
-        for (int i = 0; i < V; i++) {
-
-            if (color[i] == -1) {
-
-                queue<int> q;
-                q.push(i);
-                color[i] = 0;
-
-                while (!q.empty()) {
-
-                    int node = q.front();
-                    q.pop();
-
-                    // Visit adjacent vertices
-                    for (int neighbor : adj[node]) {
-
-                        if (color[neighbor] == -1) {
-
-                            color[neighbor] = 1 - color[node];
-                            q.push(neighbor);
-
-                        }
-                        else if (color[neighbor] == color[node]) {
-
-                            return false;
-                        }
-                    }
-                }
+            if (neighbor == node || color[neighbor] == col) {
+                return false;
             }
         }
 
         return true;
+    }
+
+    bool solve(int node, int V, int m,
+               vector<vector<int>>& adj,
+               vector<int>& color) {
+
+        if (node == V)
+            return true;
+
+        for (int col = 1; col <= m; col++) {
+
+            if (isSafe(node, col, adj, color)) {
+
+                color[node] = col;
+
+                if (solve(node + 1, V, m, adj, color))
+                    return true;
+
+                // Backtracking
+                color[node] = 0;
+            }
+        }
+
+        return false;
+    }
+
+public:
+
+    bool graphColoring(vector<vector<int>>& adj, int m) {
+
+        int V = adj.size();
+
+        vector<int> color(V, 0);
+
+        return solve(0, V, m, adj, color);
     }
 };
